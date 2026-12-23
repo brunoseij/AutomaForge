@@ -17,6 +17,7 @@ enum class AiProvider(
     );
 
     companion object {
+        @JvmStatic
         fun forModel(model: String): AiProvider =
             if (model.startsWith("nvidia/")) NVIDIA else OPENAI
     }

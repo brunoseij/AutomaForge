@@ -76,4 +76,34 @@ public class AiVisionTransportTest {
         settings.save("gpt-4.1-mini","default");enqueue((JSONObject)sample(schema("board_layout")));ai.ask("Synthetic request","board_layout",null);
         assertFalse(new JSONObject(server.takeRequest().getBody().readUtf8()).has("reasoning"));
     }
+
+    @Test public void nvidiaProviderAndTransportHaveCompleteContracts() throws Exception {
+        assertEquals(AiProvider.NVIDIA,AiProvider.forModel("nvidia/nemotron-3.5-super-vl-120b-a12b"));
+        assertEquals(AiProvider.OPENAI,AiProvider.forModel("gpt-5.4"));
+        JSONObject responses=GameJson.obj(
+            "model","nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "max_output_tokens",16000,
+            "reasoning",GameJson.obj("effort","high"),
+            "input",new JSONArray().put(GameJson.obj(
+                "role","user",
+                "content",new JSONArray().put(GameJson.obj("type","input_text","text","Analyze"))
+            )),
+            "text",GameJson.obj("format",GameJson.obj(
+                "name","automaforge_board",
+                "strict",true,
+                "schema",GameJson.obj("type","object","properties",new JSONObject())
+            ))
+        );
+        JSONObject chat=NvidiaTransport.request(RuntimeEnvironment.getApplication(),responses);
+        assertEquals("nvidia/nemotron-3.5-super-vl-120b-a12b",chat.getString("model"));
+        assertEquals("high",chat.getString("reasoning_effort"));
+        assertEquals("Analyze",chat.getJSONArray("messages").getJSONObject(0).getJSONArray("content").getJSONObject(0).getString("text"));
+        assertEquals("json_schema",chat.getJSONObject("response_format").getString("type"));
+        JSONObject envelope=GameJson.obj(
+            "choices",new JSONArray().put(GameJson.obj(
+                "message",GameJson.obj("content","{\"ok\":true}")
+            ))
+        );
+        assertTrue(NvidiaTransport.parse(envelope).getBoolean("ok"));
+    }
 }

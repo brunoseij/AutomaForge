@@ -1,6 +1,7 @@
 package com.automaforge.android.data.rulebook
 
 import com.automaforge.android.core.*
+import com.automaforge.android.data.ai.AiProvider
 import com.automaforge.android.domain.game.AiPrompts
 import java.io.File
 import kotlinx.coroutines.currentCoroutineContext

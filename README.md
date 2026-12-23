@@ -36,3 +36,12 @@ APK: `app/build/outputs/apk/debug/app-debug.apk`. ID debug: `com.automaforge.and
 - [Inferência, modelo e nível de raciocínio](docs/AUTOMATIC_FLOW_AND_MODEL.md)
 - [Contratos do estado e movimentos](docs/STATE_AND_MOVES.md)
 - [Pipeline PDF e referências visuais](docs/RULEBOOK_PIPELINE.md)
+
+
+## NVIDIA NIM
+
+Em **IA**, escolha o provedor NVIDIA NIM e o modelo Nemotron 3.5 Super VL 120B. Cadastre sua chave em https://build.nvidia.com/nvidia/nemotron-3.5-super-vl-120b-a12b no controlador. OpenAI e NVIDIA mantêm credenciais cifradas separadas; a chave da instalação anterior permanece vinculada à OpenAI. A seleção é persistida e usada por manual, fotos, cartas e decisões. Não há fallback automático entre provedores.
+
+O NIM usa Chat Completions e JSON Schema; o aplicativo valida localmente as respostas como antes. Em vez de enviar arquivos PDF ao NIM diretamente, o controlador extrai o texto nativo e renderiza todas as páginas do pacote (até três por pacote no fluxo normal), incluindo diagramas. O modo PDF original mantém os arquivos fonte, mas ainda renderiza suas páginas; o checkbox de fallback de envio direto é exclusivo da OpenAI. A renderização a 2000 px no maior lado pode perder texto muito pequeno; confira as dúvidas e a cobertura do manual. A seleção por provedor e os níveis de raciocínio aparecem também na interface web, enquanto as chaves só podem ser cadastradas pela tela nativa.
+
+A API gratuita é destinada a desenvolvimento e prototipagem e está sujeita a limites. A disponibilidade real, a aceitação de imagens base64/JSON Schema, o tempo de resposta e a qualidade visual precisam de teste com uma chave NVIDIA real. Referência: https://build.nvidia.com/nvidia/nemotron-3.5-super-vl-120b-a12b/apireference

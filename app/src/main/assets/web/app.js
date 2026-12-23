@@ -361,11 +361,19 @@
     $('aiReasoningSelect').value=options.some(o=>o.value===preferred)?preferred:'default';
     $('aiReasoningSelect').disabled=!aiConfiguration.can_configure||options.length===1;
   }
+  function providerOf(id) { return id.startsWith('nvidia/')?'nvidia':'openai'; }
+  function fillProviderModels(preferred, effort) {
+    const list=aiConfiguration.model_options.filter(m=>providerOf(m.id)===$('aiProviderSelect').value);
+    $('aiModelSelect').innerHTML=list.map(m=>`<option value="${esc(m.id)}">${esc(m.label)}</option>`).join('');
+    if(list.some(m=>m.id===preferred)) $('aiModelSelect').value=preferred;
+    fillReasoningSelect(effort);
+  }
+  $('aiProviderSelect').addEventListener('change',()=>fillProviderModels(aiConfiguration.model,'default'));
   function fillAiSettings(cfg) {
     aiConfiguration=cfg;
-    $('aiModelSelect').innerHTML=cfg.model_options.map(m=>`<option value="${esc(m.id)}">${esc(m.label)}</option>`).join('');
-    $('aiModelSelect').value=cfg.model;$('aiModelSelect').disabled=!cfg.can_configure;
-    fillReasoningSelect(cfg.reasoning_effort);$('saveAiModel').disabled=!cfg.can_configure;
+    $('aiProviderSelect').value=providerOf(cfg.model);$('aiProviderSelect').disabled=!cfg.can_configure;
+    $('aiModelSelect').disabled=!cfg.can_configure;
+    fillProviderModels(cfg.model,cfg.reasoning_effort);$('saveAiModel').disabled=!cfg.can_configure;
     $('aiSettingsMessage').textContent=cfg.can_configure?'Escolha nos menus e salve. As escolhas são mantidas ao reiniciar.':'Altere os menus no botão IA do controlador. Esta tela mostra as escolhas atuais.';
   }
   $('aiModelSelect').addEventListener('change',()=>fillReasoningSelect($('aiReasoningSelect').value));

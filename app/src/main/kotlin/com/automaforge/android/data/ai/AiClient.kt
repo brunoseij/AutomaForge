@@ -17,7 +17,7 @@ class AiClient
 @JvmOverloads
 constructor(
     private val context: Context,
-    private val endpoint: String = "https://api.openai.com/v1/responses",
+    private val endpoint: String? = null,
     private val keyOverride: Supplier<String>? = null,
 ) {
     class RuleFile(
@@ -34,7 +34,7 @@ constructor(
 
     private fun settings() = pinnedSettings ?: AiSettings(context).snapshot()
 
-    fun key() = keyOverride?.get() ?: ApiKeyStore(context).read()
+    fun key() = keyOverride?.get() ?: ApiKeyStore(context).readFor(settings().provider)
 
     fun enabled() = key().isNotEmpty()
 
@@ -56,10 +56,12 @@ constructor(
 
     @Throws(Exception::class)
     fun ask(instructions: String, schema: String, files: List<RuleFile>?): JSONObject {
-        if (!enabled()) {
+        val selected = settings()
+        val credential = keyOverride?.get() ?: ApiKeyStore(context).readFor(selected.provider)
+        if (credential.isBlank()) {
             throw ApiException(
                 409,
-                "Configure a chave OpenAI no aparelho controlador para ativar IA.",
+                "Configure a chave do provedor selecionado no aparelho controlador para ativar IA.",
             )
         }
         if ((files != null)) {
@@ -123,7 +125,6 @@ constructor(
                 "strict",
                 true,
             )
-        var selected = settings()
         var body =
             selected.applyTo(
                 GameJson.obj(
@@ -135,13 +136,15 @@ constructor(
                     GameJson.obj("format", schemaFormat),
                 )
             )
-        var conn = (URL(endpoint).openConnection() as HttpURLConnection)
+        if (selected.provider == AiProvider.NVIDIA) body = NvidiaTransport.request(context, body)
+        var conn = (URL(endpoint ?: selected.provider.endpoint).openConnection() as HttpURLConnection)
         try {
+            conn.instanceFollowRedirects = false
             conn.setRequestMethod("POST")
             conn.setConnectTimeout(18000)
-            conn.setReadTimeout(100000)
+            conn.setReadTimeout(if (selected.provider == AiProvider.NVIDIA) 180000 else 100000)
             conn.setRequestProperty("Content-Type", "application/json")
-            conn.setRequestProperty("Authorization", ("Bearer " + key()))
+            conn.setRequestProperty("Authorization", ("Bearer " + credential))
             conn.setDoOutput(true)
             conn.getOutputStream().use { out ->
                 out.write(body.toString().toByteArray(StandardCharsets.UTF_8))
@@ -152,6 +155,15 @@ constructor(
             }
             var response =
                 JSONObject(String(readAll(conn.getInputStream()), StandardCharsets.UTF_8))
+            if (selected.provider == AiProvider.NVIDIA) {
+                try {
+                    val value = NvidiaTransport.parse(response)
+                    RuleJsonValidator.validate(value, schema(schema))
+                    return value
+                } catch (e: Exception) {
+                    throw ApiException(502, "Resposta NVIDIA incompleta ou fora do esquema esperado.")
+                }
+            }
             if (!("completed" == response.optString("status", "completed"))) {
                 throw ApiException(502, "Resposta incompleta da IA; a análise não foi concluída.")
             }

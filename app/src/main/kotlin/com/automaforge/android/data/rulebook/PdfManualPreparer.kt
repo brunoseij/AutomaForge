@@ -34,7 +34,7 @@ data class ManualPacket(
 }
 
 /** Keeps complete PDF pages (native text, vectors and images); OCR is not the transport. */
-class PdfManualPreparer(private val context: Context, private val cache: RulebookCacheRepository) {
+class PdfManualPreparer(private val context: Context, private val cache: RulebookCacheRepository, private val maxPages: Int = MAX_PAGES) {
     companion object {
         const val MAX_PACKET_BYTES = 12L * 1024 * 1024
         const val MAX_PAGES = 12
@@ -109,9 +109,9 @@ class PdfManualPreparer(private val context: Context, private val cache: Ruleboo
                             packet(mid + 1, last)
                         } else packets += ManualPacket(id, first, last, target, true)
                     }
-                    for (first in 1..doc.numberOfPages step MAX_PAGES) packet(
+                    for (first in 1..doc.numberOfPages step maxPages) packet(
                         first,
-                        min(doc.numberOfPages, first + MAX_PAGES - 1),
+                        min(doc.numberOfPages, first + maxPages - 1),
                     )
                 }
         }

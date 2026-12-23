@@ -14,6 +14,8 @@ class AiSettings(private val context: Context) {
 
     fun reasoningEffort(): String = prefs.getString("reasoning_effort", "default")!!
 
+    fun provider(): AiProvider = AiProvider.forModel(model())
+
     fun revision(): Int = prefs.getInt("ai_revision", 0)
 
     fun saveModel(value: String?) =
@@ -36,6 +38,7 @@ class AiSettings(private val context: Context) {
             check(
                 prefs
                     .edit()
+                    .putString("last_" + provider().id + "_model", model())
                     .putString("model", chosen)
                     .putString("reasoning_effort", effort)
                     .putInt("ai_revision", revision() + 1)
@@ -53,6 +56,8 @@ class AiSettings(private val context: Context) {
         @JvmField val reasoningEffort: String,
         @JvmField val revision: Int,
     ) {
+        val provider: AiProvider get() = AiProvider.forModel(model)
+
         fun applyTo(body: JSONObject): JSONObject =
             body.apply {
                 put("model", model)
@@ -64,6 +69,8 @@ class AiSettings(private val context: Context) {
     fun publicSettings(): JSONObject =
         synchronized(lock) {
             GameJson.obj(
+                "provider",
+                provider().id,
                 "model",
                 model(),
                 "reasoning_effort",
@@ -73,7 +80,7 @@ class AiSettings(private val context: Context) {
                 "revision",
                 revision(),
                 "model_options",
-                AiModels.options(context, model()),
+                AiModels.options(context, model(), prefs.getString("last_openai_model", null)),
             )
         }
 
@@ -92,7 +99,7 @@ class AiSettings(private val context: Context) {
                 400,
                 404,
                 422 ->
-                    "A API recusou o modelo, o nível de raciocínio ou esta modalidade de entrada/saída. Confira a seleção e o suporte a Responses, imagens/PDF e JSON Schema. O aplicativo não trocou de modelo nem de nível de raciocínio."
+                    "A API recusou o modelo, o nível de raciocínio ou esta modalidade de entrada/saída. Confira a seleção e o suporte do provedor a imagens/PDF e JSON Schema. O aplicativo não trocou de modelo nem de nível de raciocínio."
                 401,
                 403 ->
                     "Acesso à API negado. Confira a chave e a permissão para usar o modelo escolhido."
@@ -159,14 +166,19 @@ object AiModels {
     }
 
     @JvmStatic
-    fun options(context: Context, savedModel: String): JSONArray {
+    @JvmOverloads
+    fun options(context: Context, savedModel: String, previousOpenAi: String? = null): JSONArray {
         val all = catalogue(context)
         val result = JSONArray()
         var found = false
+        if (previousOpenAi != null && AiProvider.forModel(savedModel) == AiProvider.NVIDIA) {
+            result.put(option(context, previousOpenAi, previousOpenAi + " · OpenAI (último usado)"))
+        }
         for (i in 0 until all.length()) {
             val item = all.getJSONObject(i)
             val id = item.getString("id")
             found = found || id == savedModel
+            if (id == previousOpenAi && AiProvider.forModel(savedModel) == AiProvider.NVIDIA) continue
             result.put(option(context, id, item.getString("label") + " · " + id))
         }
         if (!found) result.put(option(context, savedModel, "$savedModel (salvo anteriormente)"))

@@ -24,7 +24,7 @@ import org.json.JSONObject
 /** No implicit retries: a broken connection after POST has an unknown billing outcome. */
 class RemoteOutcomeUnknown :
     IOException(
-        "Uma chamada pode ter sido recebida pela OpenAI. Confirme uma nova tentativa, que pode gerar nova cobrança."
+        "Uma chamada pode ter sido recebida pelo provedor de IA. Confirme uma nova tentativa, que pode gerar nova cobrança."
     )
 
 class RemoteHttpFailure(val code: Int) : IOException(AiSettings.errorMessage(code))
@@ -45,21 +45,26 @@ constructor(
     private val client: OkHttpClient =
         OkHttpClient.Builder()
             .retryOnConnectionFailure(false)
+            .followRedirects(false)
+            .followSslRedirects(false)
             .connectTimeout(20, TimeUnit.SECONDS)
-            .readTimeout(120, TimeUnit.SECONDS)
-            .callTimeout(150, TimeUnit.SECONDS)
+            .readTimeout(180, TimeUnit.SECONDS)
+            .callTimeout(210, TimeUnit.SECONDS)
             .build(),
-    private val endpoint: String = "https://api.openai.com/v1/responses",
-    private val apiKey: () -> String = { ApiKeyStore(context).read() },
+    private val endpoint: String? = null,
+    private val apiKey: (() -> String)? = null,
 ) {
     private val selectedSettings = AiSettings(context).snapshot()
+
+    val provider get() = selectedSettings.provider
+    private fun credential() = apiKey?.invoke() ?: ApiKeyStore(context).readFor(provider)
 
     fun model(): String = selectedSettings.model
 
     fun reasoningEffort(): String = selectedSettings.reasoningEffort
 
     fun checkConfiguration() {
-        require(apiKey().isNotBlank()) { "Configure a chave OpenAI no controlador." }
+        require(credential().isNotBlank()) { "Configure a chave do provedor selecionado no controlador." }
         require(AiSettings.validModel(model())) {
             "Configure um identificador de modelo válido no controlador."
         }
@@ -109,7 +114,7 @@ constructor(
                     )
             )
         }
-        return selectedSettings
+        val body = selectedSettings
             .applyTo(
                 JSONObject()
                     .put("store", false)
@@ -131,7 +136,7 @@ constructor(
                     )
                     .put("max_output_tokens", 16000)
             )
-            .toString()
+        return (if (provider == AiProvider.NVIDIA) NvidiaTransport.request(context, body) else body).toString()
     }
 
     suspend fun send(
@@ -163,8 +168,8 @@ constructor(
             }
         val request =
             Request.Builder()
-                .url(endpoint)
-                .header("Authorization", "Bearer " + apiKey())
+                .url(endpoint ?: provider.endpoint)
+                .header("Authorization", "Bearer " + credential())
                 .post(counted)
                 .build()
         val bytes = body.toByteArray(Charsets.UTF_8).size.toLong()
@@ -195,6 +200,9 @@ constructor(
                                     "Resposta excedeu o limite seguro; revisão necessária."
                                 }
                                 val envelope = JSONObject(String(data, Charsets.UTF_8))
+                                val value = if (provider == AiProvider.NVIDIA) {
+                                    NvidiaTransport.parse(envelope)
+                                } else {
                                 require(envelope.optString("status") == "completed") {
                                     "Resposta incompleta ou recusada; o manual não foi concluído."
                                 }
@@ -212,17 +220,20 @@ constructor(
                                             texts += block.getString("text")
                                     }
                                 }
-                                val value = JSONObject(texts.joinToString(""))
+                                JSONObject(texts.joinToString(""))
+                                }
                                 RuleJsonValidator.validate(value, schema(schemaName))
                                 val usage = envelope.optJSONObject("usage")
+                                val inputField = if (provider == AiProvider.NVIDIA) "prompt_tokens" else "input_tokens"
+                                val outputField = if (provider == AiProvider.NVIDIA) "completion_tokens" else "output_tokens"
                                 val input =
                                     usage
-                                        ?.takeIf { it.has("input_tokens") }
-                                        ?.getLong("input_tokens")
+                                        ?.takeIf { it.has(inputField) }
+                                        ?.getLong(inputField)
                                 val output =
                                     usage
-                                        ?.takeIf { it.has("output_tokens") }
-                                        ?.getLong("output_tokens")
+                                        ?.takeIf { it.has(outputField) }
+                                        ?.getLong(outputField)
                                 if (cont.isActive)
                                     cont.resume(
                                         RulebookRemoteResult(

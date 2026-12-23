@@ -46,7 +46,7 @@
         <button id="roleCards" data-role="cards">▤ Leitor privado</button>
       </nav>
       <div id="roleHelp" class="role-help"></div>
-      <section id="aiSettingsPanel" class="panel hidden"><h2>Configurar IA</h2><p id="aiSettingsMessage" class="hint"></p><form id="aiSettingsForm"><label for="aiModelSelect">Modelo OpenAI</label><select id="aiModelSelect" required></select><label for="aiReasoningSelect">Nível de raciocínio</label><select id="aiReasoningSelect" required></select><button type="submit" class="primary" id="saveAiModel">Salvar modelo e raciocínio</button></form><p class="hint">As escolhas valem para manual, câmera e jogadas. O menu mostra os níveis compatíveis; níveis maiores podem aumentar o tempo e o consumo. A disponibilidade do modelo depende da conta. A chave é configurada só no botão IA nativo do controlador.</p></section>
+      <section id="aiSettingsPanel" class="panel hidden"><h2>Configurar IA</h2><p id="aiSettingsMessage" class="hint"></p><form id="aiSettingsForm"><label for="aiProviderSelect">Provedor de IA</label><select id="aiProviderSelect"><option value="openai">OpenAI</option><option value="nvidia">NVIDIA NIM</option></select><label for="aiModelSelect">Modelo</label><select id="aiModelSelect" required></select><label for="aiReasoningSelect">Nível de raciocínio</label><select id="aiReasoningSelect" required></select><button type="submit" class="primary" id="saveAiModel">Salvar modelo e raciocínio</button></form><p class="hint">As escolhas valem para manual, câmera e jogadas. O menu mostra os níveis compatíveis; níveis maiores podem aumentar o tempo e o consumo. A disponibilidade do modelo depende da conta. A chave é configurada só no botão IA nativo do controlador.</p></section>
 
       <div id="controllerPane" class="pane">
         <div class="dashboard-grid">
@@ -68,7 +68,7 @@
                 <label for="manualMode">Leitura do manual</label>
                 <select id="manualMode"><option value="pdf_lossless">PDF completo · otimização conservadora (padrão)</option><option value="pdf_balanced">PDF completo · reduzir imagens (pode perder detalhes)</option><option value="original">PDF original · preservar o arquivo</option><option value="selective_ocr">Método anterior · OCR e recuperação seletiva de imagens</option></select>
                 <p class="hint">PDF completo mantém texto, diagramas, ícones e exemplos juntos. A cópia otimizada só é usada se for menor. Reduzir bytes não garante reduzir tokens. O original é preservado; confira detalhes em manuais com letras/ícones pequenos.</p>
-                <label><input type="checkbox" id="originalFallback"> Fallback de envio direto dos originais, sem otimização</label>
+                <label><input type="checkbox" id="originalFallback"> Fallback de envio direto dos originais (somente OpenAI; na NVIDIA use o modo PDF original)</label>
                 <div class="button-row"><button id="cancelRules" class="secondary">Cancelar processamento</button><button id="deleteManuals" class="secondary">Apagar manuais e cache</button></div>
               </section>
               <div id="draftBox" class="notice hidden"></div>

@@ -79,8 +79,8 @@ constructor(private val settings: AiSettings, private val keys: ApiKeyStore) :
 
     override suspend fun save(model: String, effort: String, newKey: String) {
         withContext(Dispatchers.IO) {
+            if (newKey.isNotBlank()) keys.saveFor(AiProvider.forModel(model), newKey.trim())
             settings.save(model, effort)
-            if (newKey.isNotBlank()) keys.save(newKey.trim())
         }
     }
 

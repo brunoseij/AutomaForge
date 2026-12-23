@@ -940,7 +940,7 @@ constructor(
                 }
                 snapshot = JSONObject(store.get(code).toString())
             }
-            var reading = ai.privateCard(snapshot, photo)
+            var reading = ai.snapshot().privateCard(snapshot, photo)
             synchronized(store) {
                 ensureOpen()
 

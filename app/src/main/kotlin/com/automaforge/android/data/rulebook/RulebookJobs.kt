@@ -75,7 +75,10 @@ class RulebookJobs(context: Context, private val onDraft: BiConsumer<String, JSO
         require(mode in setOf("pdf_lossless", "pdf_balanced", "selective_ocr", "original")) {
             "Modo de interpretação desconhecido."
         }
-        val aiRevision = AiSettings(app).revision()
+        val selected = AiSettings(app).snapshot()
+        val aiRevision = selected.revision
+        val nvidia = selected.provider == AiProvider.NVIDIA
+        require(!nvidia || !fallback) { "NVIDIA NIM não recebe PDF original diretamente. Desmarque fallback e escolha PDF completo (original) para leitura por páginas." }
         val metrics = RulebookMetrics(processingMode = if (fallback) "original" else mode)
         publish(code, RulebookProgress(state = "running", stage = "Na fila", metrics = metrics))
         val job =
@@ -102,6 +105,7 @@ class RulebookJobs(context: Context, private val onDraft: BiConsumer<String, JSO
                 }
                 try {
                     slots.withPermit {
+                        check(AiSettings(app).revision() == aiRevision) { "Configuração de IA alterada. Reinicie a análise." }
                         val pipeline = RulebookPipeline(app, cache)
                         val interpreter =
                             RulebookInterpreter(cache, pipeline, OpenAiRulebookGateway(app))
@@ -113,7 +117,7 @@ class RulebookJobs(context: Context, private val onDraft: BiConsumer<String, JSO
                                 }
                             else if (mode != "selective_ocr") {
                                 val packets =
-                                    PdfManualPreparer(app, cache).prepare(files, mode, metrics) {
+                                    PdfManualPreparer(app, cache, if (nvidia) 3 else PdfManualPreparer.MAX_PAGES).prepare(files, mode, metrics) {
                                         update(it, ocr = "Não utilizado", visual = "PDF completo")
                                     }
                                 interpreter.interpretPdf(name, packets, metrics, retryUnknown) {

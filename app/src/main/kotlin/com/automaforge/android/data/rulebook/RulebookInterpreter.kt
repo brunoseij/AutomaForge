@@ -409,12 +409,16 @@ class RulebookInterpreter(
         )
         metrics.calls++
         metrics.attemptedRequestBytes += body.toByteArray(Charsets.UTF_8).size
-        metrics.imagesAttempted += images.size
-        update("Envio à OpenAI — $schema")
+        val transmittedImages = if (gateway.provider == AiProvider.NVIDIA) {
+            val content = JSONObject(body).getJSONArray("messages").getJSONObject(0).getJSONArray("content")
+            (0 until content.length()).count { content.getJSONObject(it).optString("type") == "image_url" }
+        } else images.size
+        metrics.imagesAttempted += transmittedImages
+        update("Envio a ${gateway.provider.label} — $schema")
         val started = System.nanoTime()
         val result =
             try {
-                gateway.send(body, schema, images.size) { count ->
+                gateway.send(body, schema, transmittedImages) { count ->
                     metrics.sentRequestBytes += count
                 }
             } catch (e: RemoteHttpFailure) {
@@ -426,7 +430,7 @@ class RulebookInterpreter(
             } finally {
                 metrics.remoteMs += (System.nanoTime() - started) / 1_000_000
             }
-        metrics.imagesTransmitted += images.size
+        metrics.imagesTransmitted += transmittedImages
         if (result.inputTokens != null) {
             metrics.inputTokens += result.inputTokens
             metrics.usageAvailable = true

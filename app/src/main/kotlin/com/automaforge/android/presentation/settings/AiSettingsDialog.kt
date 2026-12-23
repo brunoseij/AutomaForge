@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.automaforge.android.data.ai.AiProvider
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -69,10 +70,25 @@ fun AiSettingsDialog(vm: AiSettingsViewModel, onClose: () -> Unit, onSaved: () -
                 val cfg = state.configuration
                 if (cfg == null) CircularProgressIndicator()
                 else {
+                    val provider = AiProvider.forModel(state.model)
+                    val savedProvider = AiProvider.forModel(cfg.model)
+                    Choice(
+                        "Provedor de IA",
+                        provider.id,
+                        AiProvider.values().map { it.id to it.label },
+                        !state.saving,
+                    ) { id ->
+                        val preferred = if (id == savedProvider.id) cfg.model else
+                            cfg.models.firstOrNull { AiProvider.forModel(it.id).id == id }?.id
+                        if (preferred != null && id != provider.id) {
+                            key = ""
+                            vm.chooseModel(preferred)
+                        }
+                    }
                     Choice(
                         "Modelo",
                         state.model,
-                        cfg.models.map { it.id to it.label },
+                        cfg.models.filter { AiProvider.forModel(it.id) == provider }.map { it.id to it.label },
                         !state.saving,
                         vm::chooseModel,
                     )
@@ -85,13 +101,14 @@ fun AiSettingsDialog(vm: AiSettingsViewModel, onClose: () -> Unit, onSaved: () -
                         vm::chooseEffort,
                     )
                     Text(
-                        if (cfg.keyConfigured) "Chave configurada. Deixe vazio para manter a atual."
-                        else "Configure a chave OpenAI no controlador."
+                        if (provider != savedProvider) "Informe a chave deste provedor ou deixe em branco para manter uma chave previamente cadastrada."
+                        else if (cfg.keyConfigured) "Chave configurada. Deixe vazio para manter a atual."
+                        else "Configure a chave ${provider.label} no controlador."
                     )
                     OutlinedTextField(
                         key,
                         { key = it },
-                        label = { Text("Chave OpenAI") },
+                        label = { Text("Chave ${provider.label}") },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         enabled = !state.saving,
@@ -104,7 +121,7 @@ fun AiSettingsDialog(vm: AiSettingsViewModel, onClose: () -> Unit, onSaved: () -
                             key = ""
                             vm.clearKey()
                         },
-                        enabled = !state.saving,
+                        enabled = !state.saving && provider == savedProvider,
                     ) {
                         Text("Apagar chave")
                     }

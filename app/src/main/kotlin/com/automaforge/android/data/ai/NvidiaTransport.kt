@@ -5,6 +5,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 object NvidiaTransport {
+    @JvmStatic
     fun request(context: Context, responsesBody: JSONObject): JSONObject {
         val messages = JSONArray()
         val input = responsesBody.optJSONArray("input") ?: JSONArray()
@@ -68,6 +69,7 @@ object NvidiaTransport {
         return chat
     }
 
+    @JvmStatic
     fun parse(response: JSONObject): JSONObject {
         val choices = response.optJSONArray("choices") ?: throw IllegalArgumentException("Missing choices")
         val choice = choices.optJSONObject(0) ?: throw IllegalArgumentException("Missing choice")
